@@ -1,0 +1,40 @@
+Name     latchread20v8;
+Partno   x;
+Date     2026-11-23;
+Revision 1;
+Designer galtools;
+Company  x;
+Assembly x;
+Location x;
+Device   g20v8ma;
+
+/* Test design: GAL20V8 in complex mode with a latch (L), an output with
+   an enable (Y) and an output (W) that reads another output's pin: W is
+   a parity of P, D and the latch, where P is a parity itself.  Over the
+   inputs and the latch W needs sixteen product terms; the macrocell has
+   seven. */
+
+Pin 1  = A;
+Pin 2  = B;
+Pin 3  = C;
+Pin 4  = D;
+Pin 6  = S;
+Pin 7  = R;
+Pin 14 = G;
+Pin 15 = W;
+Pin 18 = L;
+Pin 20 = P;
+Pin 22 = Y;
+
+P = A & !B & !C
+  # !A & B & !C
+  # !A & !B & C
+  # A & B & C;
+W = P & !D & !L
+  # !P & D & !L
+  # !P & !D & L
+  # P & D & L;
+L = S
+  # L & R;
+Y = A & B;
+Y.oe = G;

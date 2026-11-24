@@ -315,6 +315,9 @@ is run again, twice at most.
    driven and written over the inputs themselves are read, so nothing
    reads in a loop, and on a GAL16V8 and GAL20V8 without registers only
    the six middle output pins, the ones that feed back in complex mode.
+   In a design with latches only the outputs that hold no state are
+   written again, and only such are read: a latch pin is a variable of
+   the equations already (`designs/latchread20v8`).
 
    A register whose output is not enabled in some states, whatever the
    inputs, does not show there. If nothing seen depends on it there, it

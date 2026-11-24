@@ -484,6 +484,8 @@ class Analysis:
         self.ar_regs = {}         # its register literals, register pin -> value
         self.ar_dc = set()
         self.scover = {}          # covers that read other outputs' pins (_read_outputs)
+        self._rmemo = {}          # (pin, kind) -> (what it was found from, the cover)
+        self._rsaid = set()       # what _read_outputs has logged
         self.twice = bool(getattr(rig, "twice", False))   # sweeps are run twice (_trans)
         self.unsteady = [0, 0]    # sweeps that did not read the same twice, their vectors
 
@@ -1657,8 +1659,7 @@ class Analysis:
                     continue
             eqs.append((p, kind, inv, expr, len(cubes)))
         self.scover = {}
-        if not self.mixed:
-            eqs = self._read_outputs(F, eqs)
+        eqs = self._read_outputs(F, eqs)
         if self.dev.get("oe") and regs and not self.clock_in_v:
             # A registered GAL16V8's pin 11 enables its registers and is no
             # array input.  An output that is enabled by it and never
@@ -1687,6 +1688,11 @@ class Analysis:
         before all others."""
         return 0
 
+    def _plain(self):
+        """The outputs that _read_outputs may write again and read, where
+        that is not every one (None)."""
+        return None
+
     def _budget(self, p, kind):
         """The product terms a function of pin p may have.  A GAL16V8 or
         GAL20V8 has eight per macrocell, of which the enable takes one
@@ -1701,14 +1707,20 @@ class Analysis:
         the registers and the pins of other outputs: the original read
         another output there (!P15 = !P21 & ..., with pin 21 a sum of four
         terms itself).  Only outputs that are always driven and written
-        over the inputs themselves are read, so nothing reads in a loop."""
+        over the inputs themselves are read, so nothing reads in a loop.
+        In a design with latches only the outputs that hold no state are
+        written again, and only such are read (_plain)."""
         over = [(p, kind) for p, kind, _, _, n in eqs
                 if kind in ("", "d") and n > self._budget(p, kind)]
+        plain = self._plain()
+        if plain is not None:
+            over = [(p, kind) for p, kind in over if kind == "" and p in plain]
         if not over:
             return eqs
         fed = self.dev["io"] if self.reg or "fed" not in self.dev else self.dev["fed"]
         ys = [y for y in self.comb if y in fed and y not in self.EV
-              and (y, "") in F and (y, "oe") not in F and (y, "") not in over]
+              and (y, "") in F and (y, "oe") not in F and (y, "") not in over
+              and (plain is None or y in plain)]
         lits = []                           # (text, {context: the x where it is true})
         ctxs = list(self.CW)
         for b, q in enumerate(self.EV):
@@ -1728,7 +1740,13 @@ class Analysis:
                 f = F[(p, kind)]
                 on = {c: v[0] for c, v in f.items()}
                 off = {c: v[1] for c, v in f.items()}
-                pos, neg = self._sop_lits(on, off, lits), self._sop_lits(off, on, lits)
+                # the equations are written many times while a design with
+                # latches is learned: found again only from other tables
+                was = (tuple(f.items()), [(t, tuple(m.items())) for t, m in lits])
+                if self._rmemo.get((p, kind), (None,))[0] != was:
+                    self._rmemo[(p, kind)] = (was, (self._sop_lits(on, off, lits),
+                                                    self._sop_lits(off, on, lits)))
+                pos, neg = self._rmemo[(p, kind)][1]
                 if kind == "d" and self.device == "GAL22V10":
                     cubes, inv2 = (neg, True) if inv else (pos, False)
                 else:
@@ -1736,12 +1754,17 @@ class Analysis:
                 if len(cubes) < n:
                     read = sorted({y for y in ys for c in cubes for i in c
                                    if lits[i][0].lstrip("!") == self.name(y)})
-                    self.log("pin %d%s needs %d product terms over the inputs, more than "
-                             "its %d: %d with the pin%s of %s" % (
-                                 p, " ." + kind if kind else "", n, self._budget(p, kind),
-                                 len(cubes), "s" if len(read) > 1 else "",
-                                 ", ".join(map(str, read)) or "no other output"))
+                    msg = ("pin %d%s needs %d product terms over the inputs, more than "
+                           "its %d: %d with the pin%s of %s" % (
+                               p, " ." + kind if kind else "", n, self._budget(p, kind),
+                               len(cubes), "s" if len(read) > 1 else "",
+                               ", ".join(map(str, read)) or "no other output"))
+                    if msg not in self._rsaid:
+                        self._rsaid.add(msg)
+                        self.log(msg)
                     self.scover[(p, kind)] = (cubes, inv2, lits)
+                    if (p, kind) in self.nterms:
+                        self.nterms[(p, kind)] = (len(cubes), self.nterms[(p, kind)][1])
                     expr = "\n    # ".join(" & ".join(lits[i][0] for i in c) or "'b'1"
                                            for c in cubes)
                     inv, n = inv2, len(cubes)

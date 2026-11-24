@@ -166,6 +166,10 @@ ROUTELATCH = ("5-11=0,13-20=0", {
     (22, "d"): "!P2 & !P3 & !P4 & P23 & P21\n    # !P3 & P22",
     (23, "d"): "P4"})
 
+# latchread20v8: a latch, an output with an enable, and an output that
+# reads another output's pin: the pins held
+LATCHREAD = "5=0,8-11=0,13=0,16-17=0,19=0,21=0,23=0"
+
 # a registered GAL16V8 with a latch that the register input reads: the
 # pins held, and what galre must find.  Pin 11 is not held: while it is
 # high no register shows on its pin
@@ -395,6 +399,32 @@ class SimulatedChip(unittest.TestCase):
         self.assertEqual(a.check_equations(), [])
         a.scover[(21, "")][0].pop()                 # the check does check these covers
         self.assertEqual([b[:2] for b in a.check_equations()], [(21, "")])
+
+    def test_reads_another_output_beside_a_latch(self):
+        """latchread20v8 has a latch, an output with an enable, and W: a
+        parity of P, D and the latch, where P is a parity itself.  Over
+        the inputs and the latch pin W needs 16 product terms; the
+        macrocell has 7.  galre writes it with pin 20 in a design with
+        latches too, and leaves the latch as it is.  It used to write
+        the 16 terms, which CUPL does not fit into a GAL20V8."""
+        said = []
+        a = galre.analyse(SimRig(jed("latchread20v8")), "GAL20V8",
+                          fixed=galre.parse_fixed(LATCHREAD), log=said.append)
+        self.assertIsInstance(a, RegLatchAnalysis)
+        self.assertTrue(a.mixed)
+        self.assertEqual(a.Lh, [18])
+        self.assertEqual(sum("pin 15 needs 16 product terms over the inputs, more than its "
+                             "7: 4 with the pin of 20" in t for t in said), 1)
+        eq = {(p, kind): (expr, n) for p, kind, _, expr, n in a.eqs}
+        self.assertEqual(eq[(15, "")][1], 4)
+        self.assertIn("P20", eq[(15, "")][0])
+        self.assertIn("P18", eq[(15, "")][0])
+        self.assertEqual(eq[(18, "")], ("P7 & P18\n    # P6", 2))
+        self.assertEqual(eq[(20, "")][1], 4)
+        self.assertEqual(a.check_equations(), [])
+        self.assertEqual(verify.check_captures(a, jed("latchread20v8")), [])
+        a.scover[(15, "")][0].pop()                 # the check does check this cover
+        self.assertEqual({b[:2] for b in a.check_equations()}, {(15, "")})
 
     def test_gal20v8_modes(self):
         self.assertEqual({n: GAL(jed(n)).mode for n in ("cnt20v8", "comb20v8", "simple20v8")},
@@ -878,6 +908,7 @@ class SimulatedChip(unittest.TestCase):
                   ("latchfollow16v8", "GAL16V8", galre.parse_fixed(LATCHFOLLOW[0])),
                   ("edgelatch16v8", "GAL16V8", galre.parse_fixed(EDGELATCH[0])),
                   ("edge2latch16v8", "GAL16V8", galre.parse_fixed(EDGE2LATCH[0])),
+                  ("latchread20v8", "GAL20V8", galre.parse_fixed(LATCHREAD)),
                   ("osc16v8", "GAL16V8", galre.parse_fixed(OSC[0]))]
         try:
             for name, device, fixed in cases:
