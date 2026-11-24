@@ -486,6 +486,7 @@ designs in `designs/`, with the pins the tests hold:
 | `latchfollow16v8` | two latches that set together, and a third that follows them through one term | `12-14=0,19=0` |
 | `edgelatch16v8` | an edge detector made from an output's gate delay, an output with an enable | `7-9=0,11-14=0,19=0` |
 | `edge2latch16v8` | the same with the delay of two outputs: a real GAL16V8 takes the edge with it, and never did with `edgelatch16v8` | `7-9=0,11-13=0,19=0` |
+| `latchread20v8` | GAL20V8 with a latch, and an output that reads another output's pin and the latch | `5=0,8-11=0,13=0,16-17=0,19=0,21=0,23=0` |
 | `osc16v8` | an output that feeds back inverted and oscillates, and one that follows it | `5-9=0,11-16=0,19=0` |
 | `oscstate16v8` | an oscillating output and a latch in one chip: galre stops | `6-9=0,11-16=0,19=0` |
 | `buried22v10` | a register that never reaches its pin: galre stops | `5-11=0,13-21=0` |

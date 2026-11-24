@@ -1768,6 +1768,11 @@ class RegLatchAnalysis(Analysis):
             return super()._levels(y)
         return {c: (hi, lo) for c, (hi, lo) in self.Fv.get(y, {}).items()}
 
+    def _plain(self):
+        # a latch pin is a variable of the equations already, and what it
+        # reads decides the order in which the latches move
+        return {p for p in self.O if p not in self.L} if self.mixed else None
+
     def equations(self):
         if not self.mixed:
             return super().equations()
@@ -1779,6 +1784,7 @@ class RegLatchAnalysis(Analysis):
         first = self.n1 + len(self.reg)
         for q, r in self.chain.items():
             self.cover[(q, "")] = ([first + self.L.index(r)], [(1, 1)], False)
+            self.scover.pop((q, ""), None)
             self.nterms[(q, "")] = (1, self.nterms[(q, "")][1])
             self.eqs = sorted([e for e in self.eqs if e[:2] != (q, "")]
                               + [(q, "", False, self.name(r), 1)])
