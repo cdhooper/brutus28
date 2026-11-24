@@ -119,6 +119,26 @@ walk the chip in orders the recording does not have and compare with
 the JED in the simulator, or take the state graph from power-up again
 and compare. Two runs from scratch that agree are worth more than one.
 
+**A "Not seen" list calls for a targeted run that drives those terms.**
+Each line names a product term of a latch and the pin it reads. The
+walks did not reach it because a latch has to be parked at a level and
+held there while a deciding input moves, which a Gray or random sweep
+rarely sets up. Do not leave it as a guess: exercise it on the chip.
+The rebuilt JED already matches every capture, so use it as a map.
+Simulate it (`galre.py sim`, or `GAL` in `galsim.py`) and find, for
+each unseen term, a short input sequence that reaches the state where
+that term decides the pin: clock the chip into the state, raise the
+inputs that set the latch, then drop them to the deciding combination
+while the hold inputs stay. Run those exact sequences on the chip as a
+clocked path (`rig.BrutusRig.walk`'s `path`, read back at the path-end
+state, which keeps the parked latch; the enumeration that follows
+resets the latches, so the path, not the sweep, must reach the point)
+and compare every pin with the simulator. Agreement confirms the term;
+a difference is the chip correcting galre's guess, and those captures
+go back into a `replay`. Keep the register low on every path step (hold
+its load inputs) so each clock does not reload it. Say in the source,
+where the "Not seen" list was, that the terms were confirmed this way.
+
 ## What went wrong before, and why
 
 **A chip that is not reset gives a consistent, wrong result.** A
