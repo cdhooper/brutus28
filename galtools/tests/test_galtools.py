@@ -364,6 +364,21 @@ class SimulatedChip(unittest.TestCase):
         with self.assertRaisesRegex(LatchSuspected, "pin 18 read differently .* descending"):
             a.run()
 
+    def test_enable_reads_another_output(self):
+        """oesel20v8 enables R while S (pin 19, active low) is off.  Over
+        the inputs that enable is the complement of one product term,
+        !(A & !B & C & D): four terms, and a GAL20V8 has one for it.
+        galre writes it with pin 19, as the original does.  It used to
+        write the complement, which CUPL does not fit into a GAL20V8."""
+        fixed = {p: 0 for p in (1, 8, 9, 10, 11, 13, 14, 15, 16, 17, 21, 22, 23)}
+        a = Analysis(SimRig(jed("oesel20v8")), "GAL20V8", fixed=fixed, log=quiet)
+        a.run()
+        eq = {(p, kind): (inv, expr, n) for p, kind, inv, expr, n in a.eqs}
+        self.assertEqual(eq[(20, "oe")], (False, "P19", 1))
+        inv, expr, n = eq[(18, "oe")]                 # one term over the inputs
+        self.assertEqual((inv, n), (False, 1))
+        self.assertEqual(a.check_equations(), [])
+
     def test_reads_another_output(self):
         """comb20v8's W is a parity of P, D and E, where P is a parity
         itself.  Over the inputs W needs 16 product terms; the macrocell

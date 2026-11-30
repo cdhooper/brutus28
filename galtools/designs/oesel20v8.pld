@@ -1,0 +1,30 @@
+Name     oesel20v8;
+Partno   x;
+Date     2026-11-30;
+Revision 1;
+Designer galtools;
+Company  x;
+Assembly x;
+Location x;
+Device   g20v8ma;
+
+/* Test design: an output enabled while another output's select is off,
+   as on a PAL20L8 that lets a bus master drive a shared line while it
+   is selected.  Over the inputs R's enable is !(A & !B & C & D): four
+   product terms, where a GAL20V8 has one.  The original reads pin 19. */
+
+Pin 2  = A;
+Pin 3  = B;
+Pin 4  = C;
+Pin 5  = D;
+Pin 6  = E;
+Pin 7  = F;
+Pin 18 = T;
+Pin 19 = !S;
+Pin 20 = R;
+
+S = A & !B & C & D;
+R = E & F;
+R.oe = !S;
+T = E # F;
+T.oe = S;

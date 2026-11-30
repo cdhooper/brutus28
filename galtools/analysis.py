@@ -1645,10 +1645,12 @@ class Analysis:
                 return " & ".join(("" if c[1] >> j & 1 else "!") + names[sup[j]]
                                   for j in range(k) if c[0] >> j & 1)
             expr = "\n    # ".join(lit(c) for c in cubes) if cubes else "'b'0"
-            if kind == "oe" and len(cubes) > 1 and not (
-                    inv and all(c[0] & (c[0] - 1) == 0 for c in cubes)):
-                # an enable is one product term: over the inputs it is not,
-                # so it reads another output's pin
+            # an enable is one product term: one cube, or inverted cubes of
+            # one literal each (!(!a # !b) is a & b), but not !(a & b).
+            # Over the inputs it is none, so it reads another output's pin.
+            if kind == "oe" and not (
+                    (not inv and len(cubes) <= 1)
+                    or (inv and all(c[0] & (c[0] - 1) == 0 for c in cubes))):
                 term = self._one_term(p, f)
                 if term:
                     eqs.append((p, kind, False, term, 1))
