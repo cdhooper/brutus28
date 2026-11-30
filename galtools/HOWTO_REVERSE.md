@@ -476,6 +476,7 @@ designs in `designs/`, with the pins the tests hold:
 | `latchd16v8` | a register input that reads a latch | `5-9=0,11=0,12-16=0,19=0` |
 | `trilatch22v10` | a latch on a bidirectional pin, read by an output and a register | `7-11=0,13-20=0` |
 | `oeread22v10` | an enable that reads another output's pin | `4-11=0,13-20=0` |
+| `oesel20v8` | GAL20V8, complex mode: an output enabled while another output's select (four inputs) is off, as on a PAL20L8 | `1=0,8-11=0,13-17=0,21-23=0` |
 | `quietlatch16v8` | a latch that only shows when one pin changes at a time | `2=0,6-9=0,11-16=0,19=0` |
 | `racelatch16v8` | a latch held by another output's pin, with a race | `6-9=0,11-14=0,18-19=0` |
 | `chain16v8` | three latches that set each other off in one step, an output with an enable | `8-9=0,11-14=0,19=0` |
