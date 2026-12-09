@@ -246,6 +246,17 @@ because that slow design had been left out of the test batch. When you
 change galtools, run the unit tests and every design you have, the slow
 ones too, and compare each result with the one before.
 
+**Two identical runs do not prove silicon — reseat and re-run first.** A
+PALCE16V8 stopped with exit 3 twice, byte for byte the same, on a pin
+that looked like an output racing, with another pin stuck low; the
+repeat read as proof of real behaviour. It was not. A clean reseat made
+it a plain combinational chip that cross-checks clean. A marginal
+contact reads the same every time, so identical captures prove
+reproducibility, not silicon. Before you write a chip off as a race, an
+oscillator or otherwise unreversible, reseat it and run again; "two runs
+that agree are worth more than one" holds only once a clean reseat is
+among them.
+
 ## Finishing by hand
 
 Sometimes galre gets most of the way: the equations are right but an

@@ -659,6 +659,14 @@ the recording where both are (section 8).
 | "... returns to the power-up state without a clock, but not for the inputs of one product term" | Something other than the GAL22V10's reset term clears the registers. |
 | "walking the inputs in state ... changed it" or "reading the state ... changed it" | If "taking it for latches" follows, galre goes on. Otherwise: a registered design whose state changes without a clock in a way that is neither the reset term nor a latch pin. |
 
+A reproducible exit 3 is not proof that the chip really does something
+galre cannot model. A marginal contact reads the same every time, so two
+identical runs can both be wrong: one PALCE16V8 stopped with exit 3 twice,
+byte for byte, on a pin that looked like a race (and another pin stuck
+low), and came up a plain combinational chip, cross-checked clean, after a
+clean reseat. Reseat and run again before concluding the part is
+unreversible.
+
 **Exit code 1.** The equations or the JED disagree with some capture; the
 report lists the first differences. A marginal contact or slow edges can
 cause this. Reseat the chip and try a longer settle time after each write,
