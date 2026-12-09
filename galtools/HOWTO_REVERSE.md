@@ -87,6 +87,12 @@ Set the jumpers:
 | GAL22V10 (DIP24) | socket pin 28 | socket pin 12 | `-d GAL22V10` |
 | GAL20V8 or GAL22V10 (PLCC28, in the PLCC socket) | socket pin 28 | socket pin 14 | `-d GAL20V8 -s plcc28`, `-d GAL22V10 -s plcc28` |
 | GAL16V8 (PLCC20, in the small PLCC socket) | socket pin 20 | socket pin 10 | `-d GAL16V8 -s plcc20` |
+| GAL16V8 (PLCC20, in a PLCC20→DIP20 adapter in the 28-pin socket) | socket pin 28 | socket pin 10 | `-d GAL16V8 -s dip20` |
+
+A PLCC20 part in a DIP20 adapter is electrically a DIP20 part: use the DIP
+socket pins and `-s dip20`, and the PLCC20-at-5-V caution below does not
+apply (its VCC is socket pin 28, which is 5 V tolerant). A whole board of
+phase5 Blizzard GALs was read this way.
 
 Set the supply jumper to 5 V.
 
@@ -417,6 +423,42 @@ clock is high, with an output of the latch on pin 20:
   latches change in one step, and with these following the others the
   equations fit the macrocells; they read the others' pins.
 
+### Resolving a "not seen" term
+
+A "not seen" term fits the captures but was never the lone reason the chip
+did something, so it is a guess. Whether it matters comes down to one
+question: does the chip ever reach the state the term decides? Three cases
+came up on real chips, each with a way to settle it rather than guess.
+
+1. **The state is reachable.** Build the clock path to it — the report's
+   state table gives one (`path` is the clock vectors; `drives(path)` turns
+   them into pin levels). Replay the path in the simulator on the recovered
+   JED, read the pin the term decides, then replay the same path on the
+   board (`BrutusRig.walk`) and compare. Agreement confirms the term; a
+   difference is the chip correcting the guess. A GAL16V8 FSM's one unseen
+   latch term was confirmed this way.
+
+2. **The state is not reachable.** Then the term is a don't-care and
+   cannot affect the chip. To be sure, walk the reachable graph in the
+   simulator (`SimRig`, which uses the firmware for a latch design): a node
+   is the registers together with the latch pins' levels, a step is a clock
+   of one input vector. If the search finds the same count the run reported
+   ("N states by registers and latch levels"), it has the whole reachable
+   set, and a term whose state is not in it is a don't-care. Six hold terms
+   of a GAL16V8 were shown so: the search reproduced galre's 19 states
+   exactly, and none held the pin low in the states those terms needed.
+
+3. **The term reads only register or latch bits, not input pins ("... by
+   itself").** galre confirms a term by changing one input pin and watching
+   the pin follow; it cannot toggle a register or latch bit that way, only
+   by clocking, so such a term is reported "not seen" even where the chip
+   plainly obeys it. Confirm it with a clocked transition: find two
+   reachable states that differ in the register bits the term reads, clock
+   from one to the other, and watch the pin move as the term says. Two
+   latch terms `!P16 = !P12 & !P18` (and the same on P17) were confirmed so
+   — clocking from a state with P18 high to one with P18 low, P12 already
+   low, drove both pins low.
+
 ## 7. Check the result on a real chip
 
 The check against the captures shows that the JED reproduces everything
@@ -429,6 +471,34 @@ compare:
 
 The two `.pld` files should be the same. A difference points at behaviour
 the copy does not reproduce.
+
+**A cross-check without a blank chip.** Reading the same chip a second
+time with a different stimulus catches a wrong guess that the first run's
+own captures never could. Run again with `--no-serial` (every pin of a
+vector changes in one write, in no certain order) and a deeper
+`--survey 128`, then compare the two results (from the `galtools`
+directory, so `import verify` finds it):
+
+    galtools/galre.py board ... -t mychip --no-serial --survey 128 -o check
+    diff <(grep '^L' out/mychip.jed) <(grep '^L' check/mychip.jed)   # fuse maps
+    python3 -c "import verify; print(verify.compare_jeds('out/mychip.jed', 'check/mychip.jed', sic=True))"
+
+`compare_jeds(..., sic=True)` returns `({}, None, [0, 0])` when the two
+agree under single-input-change stimulus. Identical fuse maps and a
+`[0, 0]` here are a strong independent check; several GAL16V8 latch and FSM
+chips passed it. The multi-pin writes and deeper survey are independent
+stimulus, so this catches more than a second run with the same options.
+
+**When the cross-check will not converge (exit 3) but the first run did.**
+A chip can reverse cleanly under the default one-pin-per-write stimulus and
+then fail under `--no-serial`, because a pin races only when several inputs
+change into the clock edge at once: the `--no-serial` run saw a register
+pin "hold state without a clock" and gave up, where the serial run read it
+as a clean register every time. That exit 3 is a finding, not a failure —
+it names the pin that races. Use a second *serial* run with a different
+`--survey` as the comparable cross-check, and keep the `--no-serial`
+report as the record of the race. A memory-timing GAL16V8 (a RAS strobe
+generator) behaved exactly so on pin 14.
 
 ## 8. Redo the analysis without the board
 
@@ -611,5 +681,22 @@ for example `--settle 5` (default 1 µs). If it persists, keep
 - For latches: inputs changing at the same moment, and the state at
   power-up. In a clocked design also: a state that is reached only with
   a latch at a level that no sequence of clocked vectors leaves it at.
+- Timing. galre reads each pin after a settle (1 µs by default), so it
+  records the level a pin comes to rest at, not when it gets there. A
+  strobe's width, the delay of one edge after another, and any pulse
+  shorter than the settle are invisible: a chip whose job is timing (a RAS
+  or CAS strobe generator, say) has its logic captured but not its timing,
+  and a feedback "hold" term reads as a steady-state latch (it holds across
+  the settle), not as the propagation delay it may be built on. A GAL16V8
+  *can* delay a signal: pass it through a chain of combinational outputs
+  and each macrocell adds one propagation delay (a few ns, by the speed
+  grade), which is how the edge detectors in section 6 catch an edge. But
+  it is only that much per stage, bounded by the macrocells chained and
+  drifting with part, temperature and voltage; a long or controlled delay
+  comes from the clock. At rest the chained copy reads the same as its
+  source, so galre collapses the chain to one equation unless the delay
+  makes a pulse that latches something (then it is kept — see "true only
+  in passing" and "written as a chain" in section 6). Measure real timing
+  on the live chip with a scope or logic analyser.
 
 See the Limits section of [README.md](README.md) for the full list.
