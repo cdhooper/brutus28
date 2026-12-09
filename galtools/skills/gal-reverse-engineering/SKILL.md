@@ -118,6 +118,18 @@ Where it matters, add a check that does not come from the same run:
 walk the chip in orders the recording does not have and compare with
 the JED in the simulator, or take the state graph from power-up again
 and compare. Two runs from scratch that agree are worth more than one.
+The cheapest one is a second scan of the same chip with
+`--no-serial --survey 128` (every pin of a vector changes in one write,
+in no certain order, and a deeper survey: independent stimulus, no blank
+part needed), then `verify.compare_jeds(a, b, sic=True)`, which returns
+`({}, None, [0, 0])` when the two agree under single-input change; the
+fuse maps should be identical too. If that second scan exits 3 while the
+first run reversed cleanly, that is a finding, not a failure: a pin
+races only when several inputs change into the clock edge at once, and
+`--no-serial` saw it hold state without a clock. Name the pin, keep the
+`--no-serial` report as the record of the race, and use a second
+*serial* run with a different `--survey` as the comparable check. One
+memory-timing GAL16V8 (a RAS strobe generator) behaved so on one pin.
 
 **A "Not seen" list calls for a targeted run that drives those terms.**
 Each line names a product term of a latch and the pin it reads. The
@@ -138,6 +150,44 @@ a difference is the chip correcting galre's guess, and those captures
 go back into a `replay`. Keep the register low on every path step (hold
 its load inputs) so each clock does not reload it. Say in the source,
 where the "Not seen" list was, that the terms were confirmed this way.
+
+First decide whether the term's state is reachable at all; not every
+unseen term can or should be driven. Three cases turned up on one board
+of GAL16V8s:
+
+- **Reachable.** Drive it as above; the chip confirms or corrects it.
+  One FSM's single unseen latch term was confirmed this way.
+- **Unreachable.** Then the term is a don't-care and cannot affect the
+  chip, so prove that instead of chasing it. Walk the reachable graph in
+  the simulator with a node being the registers and the latch levels
+  together, a step a clock of each input vector; if the search finds the
+  same count the run reported ("N states by registers and latch levels"),
+  it has the whole reachable set, and a term whose state is not in it is
+  a don't-care. Six hold terms of one chip were shown so — the search
+  reproduced galre's 19 states and none held the pin low where the terms
+  needed it.
+- **Reads only register or latch bits ("... by itself").** galre
+  confirms a term by moving one input pin, and cannot move a register or
+  latch bit that way, only by clocking, so such a term reads "not seen"
+  even where the chip plainly obeys it. Confirm it with a clocked
+  transition between two reachable states that differ in the bits it
+  reads. `!P16 = !P12 & !P18` (and the same on P17) was confirmed by
+  clocking from a state with P18 high to one with P18 low, P12 already
+  low: both latch pins went low on that edge.
+
+**Timing: galre captures clocked time, not sub-settle time.** It reads
+each pin after a 1 µs settle. A clock-counted delay — a counter that
+times out after N clocks, like the A4091's ROM-access timer, a GAL22V10
+that counts its 25 MHz clock ten states for a 400 ns ROM cycle — is an
+ordinary registered machine and comes out in full, because the delay is
+states and clock edges galre drives and reads. What does not come out is
+timing below the settle: strobe widths, one edge's delay after another,
+a pulse shorter than the settle, and the propagation delay of a chain of
+outputs (a few ns per macrocell, the only delay a GAL makes without the
+clock). At rest a chained copy reads the same as its source, so galre
+writes one equation unless the pulse latches something. If the chip's
+job is timing, say the logic is captured but the sub-settle timing is
+not, and that measuring it needs a scope or logic analyser.
 
 ## What went wrong before, and why
 

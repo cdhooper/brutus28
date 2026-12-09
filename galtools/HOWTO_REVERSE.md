@@ -681,22 +681,24 @@ for example `--settle 5` (default 1 µs). If it persists, keep
 - For latches: inputs changing at the same moment, and the state at
   power-up. In a clocked design also: a state that is reached only with
   a latch at a level that no sequence of clocked vectors leaves it at.
-- Timing. galre reads each pin after a settle (1 µs by default), so it
-  records the level a pin comes to rest at, not when it gets there. A
-  strobe's width, the delay of one edge after another, and any pulse
-  shorter than the settle are invisible: a chip whose job is timing (a RAS
-  or CAS strobe generator, say) has its logic captured but not its timing,
-  and a feedback "hold" term reads as a steady-state latch (it holds across
-  the settle), not as the propagation delay it may be built on. A GAL16V8
-  *can* delay a signal: pass it through a chain of combinational outputs
-  and each macrocell adds one propagation delay (a few ns, by the speed
-  grade), which is how the edge detectors in section 6 catch an edge. But
-  it is only that much per stage, bounded by the macrocells chained and
-  drifting with part, temperature and voltage; a long or controlled delay
-  comes from the clock. At rest the chained copy reads the same as its
-  source, so galre collapses the chain to one equation unless the delay
-  makes a pulse that latches something (then it is kept — see "true only
-  in passing" and "written as a chain" in section 6). Measure real timing
-  on the live chip with a scope or logic analyser.
+- Timing below the settle. galre reads each pin after a settle (1 µs by
+  default), so it records the level a pin comes to rest at, not when it
+  gets there. A *clock-counted* delay is no problem: a counter that times
+  out after N clocks — like the A4091's ROM-access timer, a GAL22V10 that
+  counts its 25 MHz clock through ten states for a 400 ns ROM cycle — is an
+  ordinary registered state machine, and galre recovers it in full, because
+  the delay lives in states and clock edges it drives and reads. What it
+  cannot see is timing *below the settle*: a strobe's width, the delay of
+  one edge after another, a pulse shorter than the settle, and the
+  propagation delay of a chain of combinational outputs. A GAL does make a
+  delay that way too — each macrocell a signal passes through adds one
+  propagation delay (a few ns, by the speed grade), which is how the edge
+  detectors in section 6 catch an edge, and the only delay it makes without
+  the clock. At rest a chained copy reads the same as its source, so galre
+  collapses the chain to one equation unless the delay makes a pulse that
+  latches something (then it is kept — see "true only in passing" and
+  "written as a chain" in section 6). A feedback "hold" term likewise reads
+  as a steady-state latch, not as any delay it is built on. Measure
+  sub-settle timing on the live chip with a scope or logic analyser.
 
 See the Limits section of [README.md](README.md) for the full list.
