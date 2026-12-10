@@ -473,7 +473,7 @@ def main(argv=None):
                 text = src if kept or not keep else re.sub(
                     r"/\* A latch has.*?\*/\nMIN \[.*?\] = 0;\n\n", "", src, flags=re.S)
                 if dev:
-                    text = text.replace("Device %s;" % a.dev["cupl"], "Device %s;" % dev)
+                    text = re.sub(r"Device\s+\S+;", "Device   %s;" % dev, text)
                 with open(pld, "w") as f:
                     f.write(text)
                 said = []
@@ -496,8 +496,8 @@ def main(argv=None):
                 a.equations()
                 plain = a.cupl(args.title)
                 for dev in dict.fromkeys(d for d, _ in tries):
-                    text = plain if not dev else plain.replace(
-                        "Device %s;" % a.dev["cupl"], "Device %s;" % dev)
+                    text = plain if not dev else re.sub(
+                        r"Device\s+\S+;", "Device   %s;" % dev, plain)
                     with open(pld, "w") as f:
                         f.write(text)
                     jed = compile_cupl(args.cupl, pld, said.append)
