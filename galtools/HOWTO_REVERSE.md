@@ -665,7 +665,14 @@ identical runs can both be wrong: one PALCE16V8 stopped with exit 3 twice,
 byte for byte, on a pin that looked like a race (and another pin stuck
 low), and came up a plain combinational chip, cross-checked clean, after a
 clean reseat. Reseat and run again before concluding the part is
-unreversible.
+unreversible. The same cause wears another disguise: if an output's cover
+will not fit the device **and** some macrocell pins read "never driven"
+**and** the state graph is path-dependent ("a state no pin shows"), suspect
+a contact-starved *registered output* — drive-fight read a driven register
+as an undriven input, hiding state bits and inflating a neighbour's cover.
+A PALCE20V8 that way showed 5 of 8 registers and a 15-term output; a reseat
+gave all 8 registers, 145 states and a clean fit. Reseat before reaching
+for buried-state inference or a larger device.
 
 **Exit code 1.** The equations or the JED disagree with some capture; the
 report lists the first differences. A marginal contact or slow edges can

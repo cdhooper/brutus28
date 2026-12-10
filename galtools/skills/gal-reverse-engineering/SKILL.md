@@ -257,6 +257,22 @@ oscillator or otherwise unreversible, reseat it and run again; "two runs
 that agree are worth more than one" holds only once a clean reseat is
 among them.
 
+**An output that won't fit, plus "never driven" macrocell pins and a
+hidden-state anomaly, is a contact-starved register — not buried state.**
+A PALCE20V8 came out with only 5 of 8 macrocells registered, pins 19/20/21
+reported "never driven", 28 states, a hidden-state note ("a state no pin
+shows"), and one output's cover blown up to 15 product terms that fit no
+device — it looked like a buried register or a bigger part. It was marginal
+contact on those three pins: drive-fight read three *driven* registered
+outputs as undriven inputs, so galre missed three state bits and crammed
+their logic into a neighbour. A reseat gave all 8 registers, 145 states,
+and a clean fit. So when an output won't fit *and* some macrocell pins read
+"never driven" *and* the state graph is path-dependent, suspect a
+contact-starved registered output and reseat first — before reaching for
+buried-state inference or a larger device. (A genuine buried register —
+registered mode with the output enable tied off — looks identical from
+outside; only a reseat tells them apart.)
+
 ## Finishing by hand
 
 Sometimes galre gets most of the way: the equations are right but an
