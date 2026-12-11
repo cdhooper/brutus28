@@ -1927,9 +1927,15 @@ class Analysis:
     def cupl(self, title="galre"):
         regs = sorted(self.reg)
         clocked = bool(regs) and not self.clock_in_v
-        lines = ["Name %s; Partno x; Date x; Revision 1; Designer galre; Company x; "
-                 "Assembly x; Location x;" % title,
-                 "Device %s;" % self.dev["cupl"], "", HOW % title, ""]
+        lines = ["Name     %s;" % title,
+                 "Partno   x;",
+                 "Date     x;",
+                 "Revision 1;",
+                 "Designer galre;",
+                 "Company  x;",
+                 "Assembly x;",
+                 "Location x;",
+                 "Device   %s;" % self.dev["cupl"], "", HOW % title, ""]
         if clocked:
             lines.append("Pin 1 = CLK;")
         named = set(self.EV) | set(self.reg) | set(self.comb)

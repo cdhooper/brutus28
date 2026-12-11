@@ -300,9 +300,15 @@ class OscAnalysis(LatchAnalysis):
         return bad
 
     def cupl(self, title="galre"):
-        lines = ["Name %s; Partno x; Date x; Revision 1; Designer galre; Company x; "
-                 "Assembly x; Location x;" % title,
-                 "Device %s;" % self.dev["cupl"], "", HOW % title, ""]
+        lines = ["Name     %s;" % title,
+                 "Partno   x;",
+                 "Date     x;",
+                 "Revision 1;",
+                 "Designer galre;",
+                 "Company  x;",
+                 "Assembly x;",
+                 "Location x;",
+                 "Device   %s;" % self.dev["cupl"], "", HOW % title, ""]
         for p in sorted(set(self.V) | set(self.outputs)):
             lines.append("Pin %d = %s;" % (p, self.name(p)))
         lines += ["", "MIN [%s] = 0;" % ", ".join(self.name(p) for p in self.L), ""]
