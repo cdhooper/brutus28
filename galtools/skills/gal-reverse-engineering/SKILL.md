@@ -72,7 +72,12 @@ computer, which takes a C compiler and `fw/` beside `galtools/`.
 
 - A run takes from two minutes to more than an hour. Start it in the
   background with its output in a log file, and look at the log; do not
-  sit on a foreground command.
+  sit on a foreground command. On a remote board host, `galtools/mcp/`
+  (galctl, or the dependency-free MCP server) starts, watches and stops
+  runs over ssh so you are not hand-rolling nohup/tail/kill; `status`
+  reports the growth of `capture.jsonl`, which is the live progress signal
+  (galre prints only milestones), and `stop` does the kill + `0x03`
+  power-off correctly. See `galtools/mcp/README.md`.
 - `--fix 6-9=0` holds pins and halves the work for each one. Hold a pin
   only if it is known to be unused or tied on the board the chip came
   from. A first run without `--fix` is slower and assumes nothing.
